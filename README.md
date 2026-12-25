@@ -1,3 +1,4 @@
+> Read in: **[简体中文](./README.md)** · [English](./README.en.md)
 # DeepSeek Extractor
 
 把 `chat.deepseek.com` 的分享对话，**逐字**重建成一棵 Obsidian 笔记树：按主题一文件、原文照录、双链互通。
@@ -29,16 +30,27 @@ A portable agent instruction pack that turns a DeepSeek share link into an Obsid
 ## 文件结构
 
 ```text
-deepseek-extractor-portable/
-├── README.md                 # 本文件
-├── DEEPSEEK-EXTRACTOR.md     # 可迁移指令包（三个脚本全量内嵌，单文件即可用）
-└── scripts/
-    ├── fetch_share.js        # 抓取分享对话 → share.json
-    ├── build_vault.js        # 划主题 → 生成 Obsidian 文件树
-    └── verify_vault.js       # 逐片段校验原文完整
+deepseek-sharelink-extractor/
+├── README.md                              # 本文件（中英双语）
+├── README.en.md                           # 纯英文版
+├── LICENSE                                # Apache License 2.0
+└── deepseek-extractor-portable/
+    ├── DEEPSEEK-EXTRACTOR.md              # 可迁移指令包，中文产出（三个脚本全量内嵌）
+    ├── DEEPSEEK-EXTRACTOR.en.md           # 可迁移指令包，英文产出（三个脚本全量内嵌）
+    └── scripts/
+        ├── cn/                            # 中文产出脚本
+        │   ├── fetch_share.js             # 抓取分享对话 → share.json
+        │   ├── build_vault.js             # 划主题 → 生成 Obsidian 文件树
+        │   └── verify_vault.js            # 逐片段校验原文完整
+        └── en/                            # 英文产出脚本
+            ├── fetch_share.js
+            ├── build_vault.js
+            └── verify_vault.js
 ```
 
-`DEEPSEEK-EXTRACTOR.md` 与 `scripts/` 下的代码完全等价：能读写文件的 Agent 用 `scripts/`，只能对话的 Agent 把 `DEEPSEEK-EXTRACTOR.md` 整篇粘贴即可。
+`DEEPSEEK-EXTRACTOR.md` 与 `scripts/cn/` 完全等价，`DEEPSEEK-EXTRACTOR.en.md` 与 `scripts/en/` 完全等价：能读写文件的 Agent 直接调脚本，只能对话的 Agent 把指令包整篇粘贴即可。
+
+两套指令包只差产出语言：`scripts/cn/` 生成中文脚手架（`00 总览.md`、`## 提问（用户原话）`、`> [!question] 用户`），`scripts/en/` 生成英文脚手架（`00 Overview.md`、`## Question (verbatim)`、`> [!question] User`）。主题标题、目录名与 frontmatter 取值始终跟随 `topics.json`。
 
 ## 环境要求
 
@@ -54,7 +66,7 @@ deepseek-extractor-portable/
 
 ```bash
 # 以 AGENTS.md / CLAUDE.md / GEMINI.md 任一命名放到项目根目录
-cp DEEPSEEK-EXTRACTOR.md ./AGENTS.md
+cp deepseek-extractor-portable/DEEPSEEK-EXTRACTOR.md ./AGENTS.md
 ```
 
 然后直接把链接丢给 Agent：
@@ -67,17 +79,17 @@ Agent 会依次跑完抓取 → 划主题 → 生成 → 校验，并在最后�
 
 ```bash
 # 1. 抓取（参数可以是完整链接，也可以只是 share_id）
-node scripts/fetch_share.js https://chat.deepseek.com/share/xxxxxxxx ./tmp/share.json
+node scripts/cn/fetch_share.js https://chat.deepseek.com/share/xxxxxxxx ./tmp/share.json
 
 # 2. 生成主题草稿
-node scripts/build_vault.js ./tmp/share.json ./out
+node scripts/cn/build_vault.js ./tmp/share.json ./out
 #    → 得到 ./out/topics.draft.json，按自己的理解改标题、目录、tags、desc
 
 # 3. 按草稿生成文件树
-node scripts/build_vault.js ./tmp/share.json ./out ./out/topics.draft.json
+node scripts/cn/build_vault.js ./tmp/share.json ./out ./out/topics.draft.json
 
 # 4. 逐字校验（必须输出 ALL OK）
-node scripts/verify_vault.js ./tmp/share.json ./out ./out/topics.draft.json
+node scripts/cn/verify_vault.js ./tmp/share.json ./out ./out/topics.draft.json
 ```
 
 抓取成功会打印：
@@ -224,7 +236,9 @@ frontmatter 和 callout 是 Obsidian 语法，其他工具能读但会显示成�
 
 ## 许可证
 
-本仓库未声明许可证。若计划被他人复用，建议补一份 `LICENSE`（如 MIT）。
+Apache License 2.0，见 [LICENSE](LICENSE)。
+
+英文版说明见 [README.en.md](README.en.md)。
 
 ---
 
@@ -243,13 +257,13 @@ frontmatter 和 callout 是 Obsidian 语法，其他工具能读但会显示成�
 **Quick start**
 
 ```bash
-node scripts/fetch_share.js https://chat.deepseek.com/share/xxxxxxxx ./tmp/share.json
-node scripts/build_vault.js ./tmp/share.json ./out
+node scripts/en/fetch_share.js https://chat.deepseek.com/share/xxxxxxxx ./tmp/share.json
+node scripts/en/build_vault.js ./tmp/share.json ./out
 # edit ./out/topics.draft.json, then:
-node scripts/build_vault.js ./tmp/share.json ./out ./out/topics.draft.json
-node scripts/verify_vault.js ./tmp/share.json ./out ./out/topics.draft.json   # must print ALL OK
+node scripts/en/build_vault.js ./tmp/share.json ./out ./out/topics.draft.json
+node scripts/en/verify_vault.js ./tmp/share.json ./out ./out/topics.draft.json   # must print ALL OK
 ```
 
-For chat-only agents, paste `DEEPSEEK-EXTRACTOR.md` as the system prompt — it is a single-file, platform-agnostic version with all three scripts embedded.
+For chat-only agents, paste `DEEPSEEK-EXTRACTOR.en.md` as the system prompt — it is a single-file, platform-agnostic version with all three scripts embedded.
 
 **Notes** — `build_vault.js` wipes and rebuilds the output directory. Only DeepSeek share links are supported. The UI watermark is intentionally omitted per message and explained once in the index.

@@ -1,3 +1,4 @@
+> Read in: **[简体中文](./DEEPSEEK-EXTRACTOR.md)** · [English](./DEEPSEEK-EXTRACTOR.en.md)
 # DeepSeek 分享对话 → Obsidian 文件树 · 可迁移指令包
 
 > 来源：`deepseek-extractor` 技能（Trae 项目技能）的可移植导出
@@ -27,7 +28,7 @@
 ### 步骤 1 抓取原文
 
 ```bash
-node scripts/fetch_share.js <share_url_or_id> <tmp>/share.json
+node scripts/cn/fetch_share.js <share_url_or_id> <tmp>/share.json
 ```
 
 脚本走公开接口 `https://chat.deepseek.com/api/v0/share/content?share_id=<id>`，无需登录。成功会打印消息数、片段数、总字数。
@@ -37,7 +38,7 @@ node scripts/fetch_share.js <share_url_or_id> <tmp>/share.json
 ### 步骤 2 划主题（这一步必须由你判断）
 
 ```bash
-node scripts/build_vault.js <share.json> <outDir>
+node scripts/cn/build_vault.js <share.json> <outDir>
 ```
 
 没给 `topics.json` 时脚本会生成 `<outDir>/topics.draft.json` 草稿（按轮次切分、标题为自动猜测）。读一遍 `share.json` 的每轮问答，编辑该文件后重新生成。
@@ -54,7 +55,7 @@ node scripts/build_vault.js <share.json> <outDir>
 ### 步骤 3 生成文件树
 
 ```bash
-node scripts/build_vault.js <share.json> <outDir> <topics.json>
+node scripts/cn/build_vault.js <share.json> <outDir> <topics.json>
 ```
 
 脚本会重建 `outDir`（已存在则先清空，交付前先确认目录里没有用户自己的文件）。
@@ -62,7 +63,7 @@ node scripts/build_vault.js <share.json> <outDir> <topics.json>
 ### 步骤 4 逐字校验（必做，不通过不交付）
 
 ```bash
-node scripts/verify_vault.js <share.json> <outDir> <topics.json>
+node scripts/cn/verify_vault.js <share.json> <outDir> <topics.json>
 ```
 
 必须输出 `ALL OK`。出现 `MISS` 说明有片段被改写、截断或漏放，修好再交付。
@@ -98,9 +99,9 @@ node scripts/verify_vault.js <share.json> <outDir> <topics.json>
 
 ## 四、脚本（内嵌，三个）
 
-若运行环境可直接写文件，把下面三段分别存为 `scripts/fetch_share.js`、`scripts/build_vault.js`、`scripts/verify_vault.js`；若只能对话（无法建文件），则改为在临时目录逐个写出后执行。
+若运行环境可直接写文件，把下面三段分别存为 `scripts/cn/fetch_share.js`、`scripts/cn/build_vault.js`、`scripts/cn/verify_vault.js`；若只能对话（无法建文件），则改为在临时目录逐个写出后执行。
 
-### scripts/fetch_share.js
+### scripts/cn/fetch_share.js
 
 ```js
 #!/usr/bin/env node
@@ -209,7 +210,7 @@ function get(u, redirects) {
 });
 ```
 
-### scripts/build_vault.js
+### scripts/cn/build_vault.js
 
 ```js
 #!/usr/bin/env node
@@ -506,7 +507,7 @@ console.log('主题 ' + flat.length + ' 个 / 目录 ' + folders.length + ' 个 
 console.log('原文合计字符: ' + totalChars);
 ```
 
-### scripts/verify_vault.js
+### scripts/cn/verify_vault.js
 
 ```js
 #!/usr/bin/env node
