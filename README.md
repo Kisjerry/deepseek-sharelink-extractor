@@ -1,160 +1,168 @@
-> Read in: **[简体中文](./README.md)** · [English](./README.en.md)
-# DeepSeek Extractor
+> Read in: **[English](./README.md)** · [简体中文](./README.zh-CN.md)
+# DeepSeek Share-Link Extractor
 
-把 `chat.deepseek.com` 的分享对话，**逐字**重建成一棵 Obsidian 笔记树：按主题一文件、原文照录、双链互通。
+Turn a `chat.deepseek.com` share link into an Obsidian vault — **verbatim**, split by topic, fully interlinked.
 
-A portable agent instruction pack that turns a DeepSeek share link into an Obsidian vault — verbatim, topic-split, fully interlinked.
+A portable agent instruction pack: one Markdown document plus three dependency-free Node scripts. No login, no API key, no summarization.
 
 ---
 
-## 它解决什么问题
+## The problem
 
-分享链接里的对话读起来很痛苦：几十轮问答平铺在一条长页面上，思考过程和正文混在一起，复制出来还带平台水印。手工整理要么漏内容，要么忍不住改写原文。
+A shared DeepSeek conversation arrives as one long, flat page. Dozens of Q&A turns are stacked together, the model's reasoning is interleaved with its answers, and copied text carries a platform watermark. Organizing it by hand goes wrong in two predictable ways: content gets dropped, or it gets quietly rewritten.
 
-这个工具包把流程固定成四步，并且**带逐字校验**：
+This pack fixes the process in four steps — and **proves** it at the end:
 
-1. 从公开接口抓取完整对话（含 AI 思考过程）
-2. 由 Agent 划主题、起标题、分目录
-3. 生成 Obsidian 文件树（frontmatter + callout + 双链 + MOC 总览）
-4. 逐片段断言原文必须逐字出现在对应文件里，不通过不交付
+1. Fetch the full conversation, including the model's reasoning, from the public share API
+2. Split it into topics and name them (the one step that needs judgment)
+3. Write the vault: frontmatter, callouts, wikilinks, MOC index
+4. Assert every fragment appears verbatim in its topic note — no pass, no delivery
 
-## 特性
+## Features
 
-- **不摘要、不改写**：正文等于原文，`verify_vault.js` 会逐个片段比对，任何改写或截断都会报 `MISS`
-- **思考过程单独存档**：收在折叠 callout `> [!quote]-` 里，不混进正文也不丢弃
-- **平台无关**：主体是纯 Markdown，无 YAML 头、无技能声明，可喂给任何 Agent
-- **零依赖**：三个脚本只用 Node.js 标准库，不需要 `npm install`
-- **免登录抓取**：走公开分享接口，不需要账号或 Cookie
-- **断网有退路**：接口失效时改为浏览器取文本，仍按同一契约落盘
+- **No summaries, no rewrites** — the body text *is* the original text. `verify_vault.js` compares fragment by fragment; any truncation or paraphrase reports `MISS`.
+- **Reasoning kept, but separated** — stored in collapsible callouts (`> [!quote]-`), never merged into the answer body and never discarded.
+- **Platform-agnostic** — the instructions are plain Markdown with no YAML frontmatter and no skill-specific fields. Feed them to any agent.
+- **Zero dependencies** — the three scripts use only `https`, `fs`, and `path` from the Node standard library. No `npm install`.
+- **No authentication** — reads the public share endpoint; no account, cookie, or token.
+- **Fallback included** — if the endpoint is blocked or changes, switch to extracting text from the rendered page and keep the same output contract.
 
-## 文件结构
+## Repository layout
 
 ```text
 deepseek-sharelink-extractor/
-├── README.md                              # 本文件（中英双语）
-├── README.en.md                           # 纯英文版
+├── README.md                              # This file — English (primary)
+├── README.zh-CN.md                        # Chinese version
 ├── LICENSE                                # Apache License 2.0
 └── deepseek-extractor-portable/
-    ├── DEEPSEEK-EXTRACTOR.md              # 可迁移指令包，中文产出（三个脚本全量内嵌）
-    ├── DEEPSEEK-EXTRACTOR.en.md           # 可迁移指令包，英文产出（三个脚本全量内嵌）
+    ├── DEEPSEEK-EXTRACTOR.md              # Instruction pack, Chinese output (scripts embedded)
+    ├── DEEPSEEK-EXTRACTOR.en.md           # Instruction pack, English output (scripts embedded)
     └── scripts/
-        ├── cn/                            # 中文产出脚本
-        │   ├── fetch_share.js             # 抓取分享对话 → share.json
-        │   ├── build_vault.js             # 划主题 → 生成 Obsidian 文件树
-        │   └── verify_vault.js            # 逐片段校验原文完整
-        └── en/                            # 英文产出脚本
+        ├── cn/                            # Chinese-output scripts
+        │   ├── fetch_share.js             # Share link → share.json
+        │   ├── build_vault.js             # Topics → Obsidian vault
+        │   └── verify_vault.js            # Fragment-by-fragment verbatim check
+        └── en/                            # English-output scripts
             ├── fetch_share.js
             ├── build_vault.js
             └── verify_vault.js
 ```
 
-`DEEPSEEK-EXTRACTOR.md` 与 `scripts/cn/` 完全等价，`DEEPSEEK-EXTRACTOR.en.md` 与 `scripts/en/` 完全等价：能读写文件的 Agent 直接调脚本，只能对话的 Agent 把指令包整篇粘贴即可。
+`DEEPSEEK-EXTRACTOR.md` and `scripts/cn/` are exact equivalents, as are `DEEPSEEK-EXTRACTOR.en.md` and `scripts/en/`: agents that can read and write files call the scripts directly; chat-only agents paste the Markdown pack as-is. The embedded code blocks are identical to the corresponding files.
 
-两套指令包只差产出语言：`scripts/cn/` 生成中文脚手架（`00 总览.md`、`## 提问（用户原话）`、`> [!question] 用户`），`scripts/en/` 生成英文脚手架（`00 Overview.md`、`## Question (verbatim)`、`> [!question] User`）。主题标题、目录名与 frontmatter 取值始终跟随 `topics.json`。
+The two packs differ only in output language. `scripts/cn/` writes Chinese scaffolding (`00 总览.md`, `## 提问（用户原话）`, `> [!question] 用户`); `scripts/en/` writes English scaffolding (`00 Overview.md`, `## Question (verbatim)`, `> [!question] User`). Topic titles, folder names, and frontmatter values always follow whatever you put in `topics.json`.
 
-## 环境要求
+## Requirements
 
-- Node.js **18+**（脚本仅用 `https`、`fs`、`path`）
-- 一个能执行命令、能写文件的 Agent（Claude Code、Cursor、Cline、Codex CLI、Gemini CLI、Trae 等）
-- 目标为 Obsidian 库（用到 callout、双链、frontmatter；其他 Markdown 工具也能读，只是语法不生效）
+- **Node.js 18+** (standard library only)
+- An agent that can run commands and write files — Claude Code, Cursor, Cline, Codex CLI, Gemini CLI, Trae, or similar
+- An Obsidian vault as the destination (callouts, wikilinks, and frontmatter are Obsidian syntax; other Markdown tools will read the files but render the syntax as plain text)
 
-## 使用方式
+## Usage
 
-### 方式一：文件型 Agent（推荐）
-
-把指令包放进仓库或工作目录，让 Agent 读到它：
+### Option 1 — Hand it to a file-capable agent (recommended)
 
 ```bash
-# 以 AGENTS.md / CLAUDE.md / GEMINI.md 任一命名放到项目根目录
-cp deepseek-extractor-portable/DEEPSEEK-EXTRACTOR.md ./AGENTS.md
+git clone https://github.com/Kisjerry/deepseek-sharelink-extractor.git
+cp deepseek-sharelink-extractor/deepseek-extractor-portable/DEEPSEEK-EXTRACTOR.en.md ./AGENTS.md
 ```
 
-然后直接把链接丢给 Agent：
+`AGENTS.md`, `CLAUDE.md`, and `GEMINI.md` all work as filenames — pick whichever your agent reads. Then just send the link:
 
-> 帮我把这个分享对话整理成 Obsidian 笔记：https://chat.deepseek.com/share/xxxxxxxx
+> Organize this shared conversation into an Obsidian vault: https://chat.deepseek.com/share/xxxxxxxx
 
-Agent 会依次跑完抓取 → 划主题 → 生成 → 校验，并在最后报告消息数、字数与文件树。
+The agent runs fetch → split → build → verify and reports the message count, character count, and resulting file tree.
 
-### 方式二：直接调脚本
+### Option 2 — Run the scripts yourself
 
 ```bash
-# 1. 抓取（参数可以是完整链接，也可以只是 share_id）
-node scripts/cn/fetch_share.js https://chat.deepseek.com/share/xxxxxxxx ./tmp/share.json
+# 1. Fetch (accepts a full URL or a bare share_id)
+node scripts/en/fetch_share.js https://chat.deepseek.com/share/xxxxxxxx ./tmp/share.json
 
-# 2. 生成主题草稿
-node scripts/cn/build_vault.js ./tmp/share.json ./out
-#    → 得到 ./out/topics.draft.json，按自己的理解改标题、目录、tags、desc
+# 2. Generate a topic draft
+node scripts/en/build_vault.js ./tmp/share.json ./out
+#    → writes ./out/topics.draft.json; edit titles, folders, tags, descriptions
 
-# 3. 按草稿生成文件树
-node scripts/cn/build_vault.js ./tmp/share.json ./out ./out/topics.draft.json
+# 3. Build the vault from your edited draft
+node scripts/en/build_vault.js ./tmp/share.json ./out ./out/topics.draft.json
 
-# 4. 逐字校验（必须输出 ALL OK）
-node scripts/cn/verify_vault.js ./tmp/share.json ./out ./out/topics.draft.json
+# 4. Verify verbatim integrity (must print ALL OK)
+node scripts/en/verify_vault.js ./tmp/share.json ./out ./out/topics.draft.json
 ```
 
-抓取成功会打印：
+On success, the fetch step prints a summary:
 
 ```text
 share_id: xxxxxxxx
-消息数: 42（用户 21 / AI 21）
-片段数: 63，总字数: 48213
-已写入: .../tmp/share.json
-元信息: .../tmp/share.meta.json
+messages: 42 (user 21 / assistant 21)
+fragments: 63, characters: 48213
+written: .../tmp/share.json
+metadata: .../tmp/share.meta.json
 ```
 
-> 注意：`build_vault.js` 会**清空**目标目录后重建。指向已存在的笔记目录前，先确认里面没有你自己的文件。
+> `build_vault.js` **deletes and rebuilds** the output directory. Point it at an empty path, or back up first.
 
-### 方式三：纯对话 Agent
+### Option 3 — Chat-only agent
 
-把 `DEEPSEEK-EXTRACTOR.md` 全文作为系统提示或首条消息粘贴，即可获得同样的执行流程；若它没有文件写入能力，会退化为「按契约输出各文件内容」。
+Paste the entire contents of `DEEPSEEK-EXTRACTOR.en.md` as a system prompt or first message. The workflow is unchanged; only the file-writing step degrades — the agent emits file contents that you save yourself.
 
-## 输出契约
-
-生成结果长这样：
+## Output contract
 
 ```text
-<系列名>/
+<series-name>/
 ├── 00 总览.md
-├── 01 输入范式/
-│   ├── 01 输入分层与手势的生态位.md
-│   └── 02 ……
-└── 02 融合与反馈/
-    └── 03 ……
+├── 01 <folder-name>/
+│   ├── 01 <topic-title>.md
+│   └── 02 <topic-title>.md
+└── 02 <folder-name>/
+    └── 03 <topic-title>.md
 ```
 
-每个主题文件：
+Folder names, topic titles, `series`, and `tags` all come from your `topics.json`, so they can be in any language. The surrounding scaffolding — the overview filename, section headings, and callout labels — is currently Chinese, because the builder is opinionated about structure:
 
-- **frontmatter**：`title`、`aliases`、`type: 对话主题`、`series`、`order`、`source`、`source_title`、`message_range`、`collected`、`tags`、`related`
-- **提问**：`> [!question] 用户` callout，用户原话
-- **回答**：AI 思考过程进折叠 callout `> [!quote]- AI 思考过程（点击展开）`，正文照录、整体降一级标题
-- **导航**：`[[00 总览]]` + 上下篇双链
-- **页脚**：消息区间、来源链接、`正文照录未改写` 声明
+| Piece | Generated as |
+|---|---|
+| Index file | `00 总览.md` (fixed name) |
+| Note title | `# <no> <topic-title>` |
+| Section headings | `## 提问（用户原话）` / `## 回答（AI 原文）` |
+| Question callout | `> [!question] 用户` |
+| Reasoning callout | `> [!quote]- AI 思考过程（点击展开）` (collapsed) |
+| Abstract callout | `> [!abstract] 主题定位` + navigation line |
+| Footer | message range, source link, verbatim-transcription note |
 
-`00 总览.md` 作为 MOC，含主题地图表格、逐主题导览、文件树、关键词。
+Every topic note contains:
 
-平台水印（`This response is AI-generated, for reference only.`）属界面提示，不逐条收录，在总览里统一说明一次。
+- **Frontmatter** — `title`, `aliases`, `type`, `series`, `order`, `source`, `source_title`, `message_range`, `collected`, `tags`, `related`
+- **Question** — the user's exact words, unedited
+- **Answer** — the model's reasoning in a collapsible callout; the answer body verbatim, with all headings demoted one level so they don't compete with the file hierarchy (matched code fences are skipped)
+- **Navigation** — a link back to the MOC plus previous/next wikilinks
+- **Footer** — message range, source link, and an explicit "transcribed verbatim, not rewritten" note
+
+The MOC index holds a topic map table, a per-topic guided index, the file tree, and keywords.
+
+The platform watermark (`This response is AI-generated, for reference only.`) is a UI artifact. It is not copied into every note — it is disclosed once in the overview.
 
 ## topics.json
 
-划主题是**唯一需要人判断**的一步。脚本先给草稿，你改完再生成：
+Splitting topics is the only step that needs human judgment. The script drafts it; you refine it:
 
 ```json
 {
-  "series": "手势空间输入",
+  "series": "Gesture and spatial input",
   "source_url": "https://chat.deepseek.com/share/<id>",
   "collected": "2026-12-25",
-  "base_tags": ["手势空间输入", "AI对话整理"],
-  "keywords": ["#手势空间输入", "#多模态交互"],
+  "base_tags": ["gesture-input", "conversation-notes"],
+  "keywords": ["#gesture-input", "#multimodal"],
   "folders": [
     {
-      "name": "01 输入范式",
+      "name": "01 Input paradigms",
       "topics": [
         {
           "no": "01",
-          "file": "01 输入分层与手势的生态位",
-          "title": "输入分层与手势的生态位",
-          "tags": ["输入范式"],
-          "desc": "一句话点题，必须能在该轮 AI 原文里找到对应表述",
+          "file": "01 Input layering and gesture's niche",
+          "title": "Input layering and gesture's niche",
+          "tags": ["input-paradigm"],
+          "desc": "One sentence, traceable to a phrase in that turn's reply",
           "msgs": [0, 1]
         }
       ]
@@ -163,107 +171,86 @@ share_id: xxxxxxxx
 }
 ```
 
-`msgs` 是闭区间消息序号，必须覆盖该主题全部消息。一段多轮追问可以合成一个主题。
+`msgs` is an inclusive message index range and must cover every message of that topic. A multi-turn follow-up may be merged into a single topic.
 
-划主题的几条硬规则：
+Hard rules for splitting:
 
-- 一轮问答即一个主题；某轮回复本身已是成篇文档时，该轮独立成文件，用它的自带一级标题
-- 标题用内容实质命名，不出现「第 N 轮」「对话整理」这类空壳词
-- 一级目录 3–5 个，按概念层级推进；每个目录 2–4 篇
-- `desc` 从原文里取，不凭空归纳
-- 文件名 = 两位序号 + 空格 + 主题名，去掉 `/ \ : * ? " < > |`
-- `tags` 与 `keywords` 取原文高频概念，不造词
+- One Q&A turn is one topic. If a reply is already a standalone document (design doc, report), it becomes its own note titled with its own top-level heading.
+- Titles name the substance. No placeholder titles like "Turn 3" or "Conversation notes".
+- Three to five top-level folders, advancing through conceptual layers; two to four notes per folder.
+- `desc` is lifted from the reply — never invented.
+- Filename = two-digit order + space + topic name, with `/ \ : * ? " < > |` stripped.
+- `tags` and `keywords` come from recurring concepts in the source, not from your own vocabulary.
 
-## 校验机制
+## How verification works
 
-`verify_vault.js` 对每条消息的每个片段做归一化后比对：
+`verify_vault.js` normalizes each fragment before comparing:
 
-- 去掉 callout / 引用前缀 `>`
-- 去掉标题标记 `#`（兼容整体降级）
-- 折叠空白、丢弃空行
+- strips callout / quote prefixes (`>`)
+- strips heading markers (`#`), tolerating the one-level demotion
+- collapses whitespace and drops blank lines
 
-归一化后原文必须**逐字**出现在对应主题文件中。输出：
+The normalized original must then appear **verbatim** inside its topic file:
 
 ```text
-ALL OK 12/12 个主题文件，36 个片段逐字一致
+ALL OK 12/12 topic files, 36 fragments matched verbatim
 ```
 
-出现 `FAILED` 或 `MISS` 即表示有片段被改写、截断或漏放，必须修好再交付。
+Any `FAILED` or `MISS` line means a fragment was rewritten, truncated, or misplaced — fix it before delivering. The process exits non-zero on failure, so it can gate a CI run.
 
-## 抓取失败怎么办
+## When the fetch fails
 
-接口可能因风控、改版或限流返回非 200 / 非 JSON。退路是浏览器打开分享页取文本：
+The endpoint can return a non-200 status, non-JSON (risk-control page), or an error code. The fallback is to read the rendered page in a browser:
 
-| 内容 | 选择器 |
+| Content | Selector |
 |---|---|
-| 消息容器 | `.ds-message` |
-| AI 正文 | `.ds-assistant-message-main-content` |
-| 思考过程 | `.ds-think-content` |
+| Message container | `.ds-message` |
+| Assistant answer body | `.ds-assistant-message-main-content` |
+| Reasoning trace | `.ds-think-content` |
 
-组装成与 `share.json` 等价的 JSON 后照常跑步骤 2–4：
+Assemble a JSON file structurally identical to `share.json`, then run steps 2–4 unchanged:
 
 ```json
-{ "data": { "biz_data": { "title": "…", "messages": [
-  { "role": "USER", "fragments": [ { "type": "REQUEST", "content": "…" } ] },
+{ "data": { "biz_data": { "title": "...", "messages": [
+  { "role": "USER", "fragments": [ { "type": "REQUEST", "content": "..." } ] },
   { "role": "ASSISTANT", "fragments": [
-      { "type": "THINK", "content": "…" },
-      { "type": "RESPONSE", "content": "…" } ] }
+      { "type": "THINK", "content": "..." },
+      { "type": "RESPONSE", "content": "..." } ] }
 ] } } }
 ```
 
-抓取失败不等于可以只交摘要 —— 契约不变。
+A failed fetch does not relax the contract — an extract of the link is not an acceptable substitute for the conversation.
 
-## 边界
+## Limitations
 
-- 只支持 DeepSeek 分享链接，不含其他平台的对话导出
-- 依赖页面现有 DOM 类名与公开接口结构，平台改版可能失效，届时按上面的退路处理
-- 不做增量更新：每次都是整棵目录重建
-- 不处理图片、附件等非文本片段
+- DeepSeek share links only; no export path for other chat platforms
+- Depends on the current public endpoint and page DOM class names — a platform redesign may break it; use the fallback above
+- No incremental updates: every run rebuilds the whole output directory
+- Text fragments only — images and attachments are not handled
+- The `scripts/cn/` variant emits Chinese console output and Chinese scaffolding; use `scripts/en/` (or `DEEPSEEK-EXTRACTOR.en.md`) for English output
+- Topic splitting is not automated — the script only drafts it; a human must confirm titles and folder structure
 
-## 常见问题
+## FAQ
 
-**Q：能整理别人的分享链接吗？**
-只要链接公开可访问、无需登录即可读取，就能抓。注意尊重原作者的内容权利与平台条款。
+**Can I extract someone else's share link?**
+If the link is publicly readable without login, yes. Respect the author's rights and the platform's terms.
 
-**Q：会覆盖我已有的笔记吗？**
-会 —— `build_vault.js` 重建整个输出目录。请指向空目录或先备份。
+**Will it overwrite my existing notes?**
+Yes — `build_vault.js` rebuilds the target directory. Use an empty path or back up first.
 
-**Q：为什么必须跑校验？**
-因为「照录」是唯一可验证的承诺。没有校验，改写往往发生在标点、列表符号、代码块缩进这些肉眼看不出但语义会变的地方。
+**Why insist on the verification step?**
+Because "verbatim" is the only claim worth making, and it is the easiest one to violate invisibly: punctuation, list markers, and code-block indentation can change meaning while looking identical.
 
-**Q：输出只能给 Obsidian 用吗？**
-frontmatter 和 callout 是 Obsidian 语法，其他工具能读但会显示成普通文本 / 元数据。双链 `[[...]]` 在别的工具里没有链接效果。
+**Is the output Obsidian-only?**
+The files are plain Markdown; frontmatter and callouts simply stop rendering as metadata and styled boxes elsewhere, and `[[wikilinks]]` lose their linking behavior.
 
-## 许可证
+**Does it modify the source conversation?**
+No. The share endpoint is read-only.
 
-Apache License 2.0，见 [LICENSE](LICENSE)。
+## License
 
-英文版说明见 [README.en.md](README.en.md)。
+Apache License 2.0 — see [LICENSE](LICENSE).
 
----
+## Credits
 
-## English Overview
-
-**DeepSeek Extractor** converts a `chat.deepseek.com` share link into an Obsidian vault — split by topic, one note per topic, with the original text preserved verbatim (no summarizing, no rewriting).
-
-**How it works**
-
-1. `fetch_share.js` — pulls the full conversation, including the model's reasoning, from the public share API (no login required)
-2. `build_vault.js` — splits it into topics using a human-edited `topics.json`, then writes the vault: frontmatter, callouts, wikilinks, and a MOC index
-3. `verify_vault.js` — asserts every fragment appears verbatim in its topic note; anything rewritten or truncated fails the run
-
-**Requirements** — Node.js 18+ (standard library only, no dependencies) and an agent that can run commands and write files.
-
-**Quick start**
-
-```bash
-node scripts/en/fetch_share.js https://chat.deepseek.com/share/xxxxxxxx ./tmp/share.json
-node scripts/en/build_vault.js ./tmp/share.json ./out
-# edit ./out/topics.draft.json, then:
-node scripts/en/build_vault.js ./tmp/share.json ./out ./out/topics.draft.json
-node scripts/en/verify_vault.js ./tmp/share.json ./out ./out/topics.draft.json   # must print ALL OK
-```
-
-For chat-only agents, paste `DEEPSEEK-EXTRACTOR.en.md` as the system prompt — it is a single-file, platform-agnostic version with all three scripts embedded.
-
-**Notes** — `build_vault.js` wipes and rebuilds the output directory. Only DeepSeek share links are supported. The UI watermark is intentionally omitted per message and explained once in the index.
+Extracted from a project skill (`deepseek-extractor`) and repackaged as a platform-neutral instruction bundle so it can move between agent tools without losing the output contract.
